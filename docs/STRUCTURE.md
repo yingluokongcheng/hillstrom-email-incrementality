@@ -12,7 +12,8 @@ hillstrom-email-incrementality/
 ├── scripts/                     # Download, analysis, report, verification
 ├── docs/effects.svg             # Overall and regional intervals
 ├── tests/test_effect_plot.py    # Counts, units and interval checks
-├── tests/test_reproduction.py   # Isolation and output completeness
+├── tests/test_reproduction.py   # Isolation, output completeness and assigned counts
+├── tests/test_input_guards.py   # Conflicting caches and incomplete offline runs
 ├── tests/test_inference.py       # Eight numerical/statistical tests
 ├── reports/                     # All results, HTML, screenshots, checks
 └── history/
@@ -27,7 +28,7 @@ hillstrom-email-incrementality/
 | `scripts/plot_effects.py` | Regenerate or check the README figure from saved results using only the standard library. |
 | `scripts/build_report.py` | Render the static Chinese HTML report from result tables. |
 | `scripts/run_offline.py` | Run analysis and reporting with Python socket/DNS calls disabled. |
-| `scripts/verify_reproduction.py` | Run tests, reproduce in a new folder, compare seven outputs, check ten intervals against independent equations and verify the audit snapshot. |
+| `scripts/verify_reproduction.py` | Run tests, reproduce in a new folder, compare seven outputs, recount assigned rows and events, check ten intervals against independent equations and verify the audit snapshot. |
 | `tests/test_inference.py` | Synthetic checks, sparse-cell behavior, null symmetry and an independent corrected polynomial reference. |
 
 Start with [study and results](STUDY.md), then read the scientific execution record in [EXECUTION_SCOPE.md](EXECUTION_SCOPE.md). Historical audit scripts retain their original context; use the current root reproduction entry points for a standalone checkout.

@@ -107,7 +107,7 @@
   "archived_audit_files_byte_identical": 38,
   "local_html_links_checked": 13,
   "network_block": "Python socket connection and DNS disabled, not operating-system firewall",
-  "independent_directory": "C:\\Users\\28600\\Documents\\Codex\\2026-10-16\\github-plugin-github-openai-curated-remote\\work\\hillstrom-portable-rerun-20261017",
+  "independent_directory": "<local verification directory>",
   "published": false,
   "pre_effect_validation_history": "Two synthetic reference failures with statsmodels 0.14.4 and 0.15.0; nonzero-null library coefficient bug. Kept MN-score direct likelihood solver, validated with corrected independent polynomial. No tolerance relaxation or effect-driven change."
 }

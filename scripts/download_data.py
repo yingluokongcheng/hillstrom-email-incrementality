@@ -1,38 +1,81 @@
 """Restore the exact audited data cache; explicitly separate from offline analysis."""
+
+import gzip
+import hashlib
+import io
+import json
 from pathlib import Path
-import gzip,hashlib,json,urllib.request
-import pandas as pd
-ROOT=Path(__file__).resolve().parents[1]
+import urllib.request
 
-def sha(b): return hashlib.sha256(b).hexdigest()
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CacheError(ValueError):
+    """A validation failure safe to display without local paths."""
+
+
+def sha(content):
+    return hashlib.sha256(content).hexdigest()
+
+
 def main():
-    folder=ROOT/'data/raw';folder.mkdir(parents=True,exist_ok=True)
-    source=json.loads((folder/'source_manifest.json').read_text(encoding='utf-8'))
-    raw=folder/'hillstrom.csv';packed=folder/'hillstrom.source.csv.gz'
-    if packed.exists():
-        payload=packed.read_bytes()
-    else:
-        request=urllib.request.Request(source['source_url'],headers={'User-Agent':'HillstromReproduction/1.0'})
-        with urllib.request.urlopen(request,timeout=30) as response:
-            payload=response.read()
-    assert sha(payload)==source['download_sha256'],'Compressed source differs from audited hash; stop'
-    data=gzip.decompress(payload)
-    assert sha(data)==source['csv_sha256'],'CSV differs from audited hash; stop'
-    # Never overwrite a changed local cache. Historical metadata remains unchanged.
-    for path,content in [(raw,data),(packed,payload),
-                         (ROOT/'history/audit/data/raw/hillstrom.csv',data),
-                         (ROOT/'history/audit/data/raw/hillstrom.source.csv.gz',payload)]:
-        if path.exists(): assert path.read_bytes()==content,f'Changed cache: {path}'
-        else: path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(content)
-    # This row-level audit extract is generated locally, not included in the repository bundle.
-    df=pd.read_csv(raw);mask=df.duplicated(keep=False);duplicates=df.loc[mask].copy()
-    duplicates.insert(0,'csv_line',df.index[mask]+2)
-    record_path=ROOT/'history/audit/reports/identical_rows.csv'
-    content=duplicates.to_csv(index=False,lineterminator='\n',float_format='%.12g').encode('utf-8')
-    preservation=json.loads((ROOT/'docs/audit_preservation.json').read_text(encoding='utf-8'))
-    assert sha(content)==preservation['reports/identical_rows.csv'],'Generated duplicate extract differs'
-    if record_path.exists(): assert record_path.read_bytes()==content
-    else: record_path.write_bytes(content)
-    print('Exact data cache and row-level audit extract ready; source metadata unchanged.')
+    folder = ROOT / "data/raw"
+    source = json.loads((folder / "source_manifest.json").read_text(encoding="utf-8"))
+    preservation = json.loads((ROOT / "docs/audit_preservation.json").read_text(encoding="utf-8"))
+    raw = folder / "hillstrom.csv"
+    packed = folder / "hillstrom.source.csv.gz"
+    audit = ROOT / "history/audit"
+    record = audit / "reports/identical_rows.csv"
 
-if __name__=='__main__':main()
+    if packed.exists():
+        payload = packed.read_bytes()
+    else:
+        request = urllib.request.Request(
+            source["source_url"], headers={"User-Agent": "HillstromReproduction/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = response.read()
+    if sha(payload) != source["download_sha256"]:
+        raise CacheError("Compressed source differs from audited hash")
+    data = gzip.decompress(payload)
+    if sha(data) != source["csv_sha256"]:
+        raise CacheError("CSV differs from audited hash")
+
+    # Regenerate the local-only extract in memory before touching any cache files.
+    import pandas as pd
+
+    df = pd.read_csv(io.BytesIO(data))
+    mask = df.duplicated(keep=False)
+    duplicates = df.loc[mask].copy()
+    duplicates.insert(0, "csv_line", df.index[mask] + 2)
+    extract = duplicates.to_csv(index=False, lineterminator="\n", float_format="%.12g").encode("utf-8")
+    if sha(extract) != preservation["reports/identical_rows.csv"]:
+        raise CacheError("Generated duplicate extract differs from audited hash")
+
+    # Validate all existing files first. Exclusive creation also prevents overwrites
+    # if a file appears between validation and writing.
+    missing = []
+    for path, content in (
+        (raw, data), (packed, payload),
+        (audit / "data/raw" / raw.name, data), (audit / "data/raw" / packed.name, payload),
+        (record, extract),
+    ):
+        if not path.exists() and not path.is_symlink():
+            missing.append((path, content))
+        elif path.is_symlink() or not path.is_file() or path.read_bytes() != content:
+            raise CacheError(f"Changed cache: {path.relative_to(ROOT).as_posix()}")
+
+    for path, content in missing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(content)
+    print("Exact data cache and row-level audit extract ready; source metadata unchanged.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except CacheError as exc:
+        raise SystemExit(str(exc)) from None
+    except (OSError, ValueError, KeyError, TypeError, EOFError, ImportError) as exc:
+        raise SystemExit(f"Cache restoration failed ({type(exc).__name__}); check source and manifests.") from None

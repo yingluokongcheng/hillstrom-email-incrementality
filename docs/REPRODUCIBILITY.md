@@ -22,7 +22,7 @@ history/audit/data/raw/hillstrom.source.csv.gz
 history/audit/reports/identical_rows.csv
 ```
 
-The last file is regenerated from source and checked against the original audit hash. Historical source metadata is left unchanged. Archived audit links to that extract become available after this step. All aggregate results and all reported regions are included without downloading data. No secret or cloud account is needed.
+The downloader validates the input hashes, regenerates the last file in memory and checks existing copies before writing any missing files. A conflicting copy stops restoration. Existing copies are never overwritten. Historical source metadata is left unchanged. Archived audit links to that extract become available after this step. All aggregate results and all reported regions are included without downloading data. No secret or cloud account is needed.
 
 ## Verification
 
@@ -32,11 +32,11 @@ For a full check, run `python scripts/verify_reproduction.py --destination ../hi
 
 1. The verifier copies code, settings, restored inputs and archived material to the new destination. Its current `reports/` starts empty.
 2. It discovers the tests in the new copy and records the actual count. It runs the frozen analysis with Python socket/DNS calls disabled and requires exactly the seven expected outputs. Missing, extra or changed outputs fail verification.
-3. It independently checks ten score intervals, performs a separate CSV census and verifies all 38 archived audit files against their hashes.
+3. It independently checks ten score intervals, recounts purchases and visits from the raw CSV by assigned arm and purchases by region and verifies all 38 archived audit files against their hashes.
 4. In the **destination** only, see `run.log`, `reports/packaging_verification.json` and `reports/packaging_test_results.txt`. The short names `verification.json` and `test_results.txt` in that reports folder support existing HTML links. Repository evidence remains untouched. Use a different new directory to investigate a failed run.
 
-The seven deterministic files are primary, regional, visit and spend CSVs; bootstrap group means; results JSON; and Chinese effect HTML. Verification timestamps and test timings vary by run. The new verification JSON omits local directory paths. The archived audit scripts preserve historical local assumptions; use the root verifier for portability.
+The seven deterministic files are primary, regional, visit and spend CSVs; bootstrap group means; results JSON; and Chinese effect HTML. Verification timestamps and test timings vary by run. The new verification JSON omits local directory paths. See the [historical checksums](HISTORY.md) for differences between original and redacted records. The archived audit scripts preserve historical local assumptions; use the root verifier for portability.
 
-The [pre-run freeze](pre_run_freeze.json) checks the original scientific code, plan, dependency requirements and tests. A mismatch stops analysis. Do not rewrite hashes merely to bypass this guard.
+The [pre-run freeze](pre_run_freeze.json) covers the original execution settings, scope document, analysis code, dependency requirements and inference tests. The offline launcher requires both analysis and report scripts and the existing freeze record. It refuses optimized Python and checks the analyzer and settings before launch. A mismatch stops analysis. Do not rewrite hashes merely to bypass this guard.
 
 If data download fails, retry the explicit download once connectivity is restored; do not substitute another dataset or disable TLS. If a checksum or statistical check fails, retain the failure and inspect it before interpreting results. Run normal Python without `-O`, since audit assertions enforce these checks.

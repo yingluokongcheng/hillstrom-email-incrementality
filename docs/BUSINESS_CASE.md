@@ -29,6 +29,8 @@ pp = percentage points. Each interval is 97.5%; the two-comparison family error 
 
 Both adjusted intervals exclude zero and exceed +0.10 pp at their lower bounds, conditional on the data assumptions. The women's-email lower bound is close to the benchmark. The rural women's-email exploratory 95% interval spans **−0.1599 to +0.8464 pp**; it establishes neither no effect nor regional heterogeneity.
 
+[Overall and regional intervals](effects.svg) · [Primary comparison data](../reports/primary_conversion.csv) · [Study design and limits](STUDY.md)
+
 ## Recommendations
 
 *Proposed; not a rollout decision*

@@ -91,6 +91,44 @@ def compare_reports(original, generated):
     return compared
 
 
+def verify_counts(rows, result):
+    """Reconcile all ten binary contrasts with the assigned rows, including repeats."""
+    treatments = ("Mens E-Mail", "Womens E-Mail")
+    control = "No E-Mail"
+    regions = ("Urban", "Suburban", "Rural")
+    counts, events = Counter(), Counter()
+    total = 0
+    for row in rows:
+        arm = row["segment"]
+        area = "Suburban" if row["zip_code"] == "Surburban" else row["zip_code"]
+        if arm not in (*treatments, control) or area not in regions:
+            raise ValueError("Unrecognized assignment or region")
+        total += 1
+        for level, outcome in ((None, "conversion"), (area, "conversion"), (None, "visit")):
+            if row[outcome] not in ("0", "1"):
+                raise ValueError(f"Invalid binary outcome: {outcome}")
+            counts[arm, level, outcome] += 1
+            events[arm, level, outcome] += int(row[outcome])
+    if total != result["n_retained"] or result["rows_dropped"] != 0:
+        raise ValueError("Row totals differ from the assigned population")
+    for group, levels, outcome in (("primary", (None,), "conversion"),
+                                   ("exploratory_regions", regions, "conversion"),
+                                   ("exploratory_visit", (None,), "visit")):
+        expected = {(t, area) for t in treatments for area in levels}
+        for item in result[group]:
+            key = item["treatment"], item.get("region")
+            if key not in expected or item["control"] != control or item["outcome"] != outcome:
+                raise ValueError(f"Duplicate or unexpected comparison in {group}")
+            expected.remove(key)
+            for role in ("treatment", "control"):
+                cell = item[role], key[1], outcome
+                if (not counts[cell] or counts[cell] != item["n_" + role]
+                        or events[cell] != item["events_" + role]):
+                    raise ValueError(f"Assignment or event count mismatch in {group} ({role})")
+        if expected:
+            raise ValueError(f"Missing comparison in {group}")
+
+
 def check_scores(dest):
     from scipy import stats
     from statsmodels.stats.proportion import test_proportions_2indep
@@ -98,23 +136,16 @@ def check_scores(dest):
     sys.path.insert(0, str(dest / "tests"))
     from test_inference import corrected_polynomial_reference
 
-    # Separate standard-library census verifies denominators without pandas.
-    counts, events = Counter(), Counter()
-    with (dest / "data/raw/hillstrom.csv").open(encoding="utf-8", newline="") as stream:
-        for row in csv.DictReader(stream):
-            counts[row["segment"]] += 1
-            events[row["segment"]] += int(row["conversion"] == "1")
     result = json.loads((dest / "reports/effects_results.json").read_text(encoding="utf-8"))
-    assert sum(counts.values()) == result["n_retained"] == 64000 and result["rows_dropped"] == 0
+    assert result["n_retained"] == 64000
+    with (dest / "data/raw/hillstrom.csv").open(encoding="utf-8", newline="") as stream:
+        verify_counts(csv.DictReader(stream), result)
     checked = []
-    for group, size in [("primary", 2), ("exploratory_regions", 6), ("exploratory_visit", 2)]:
-        assert len(result[group]) == size, f"Incomplete results for {group}"
+    for group in ("primary", "exploratory_regions", "exploratory_visit"):
         for r in result[group]:
             assert r["status"] == "ok"
             cells = (r["events_treatment"], r["n_treatment"], r["events_control"], r["n_control"])
             if group == "primary":
-                for arm in ["treatment", "control"]:
-                    assert counts[r[arm]] == r[f"n_{arm}"] and events[r[arm]] == r[f"events_{arm}"]
                 ref = test_proportions_2indep(*cells, value=0, method="score", compare="diff", correction=True)
                 assert abs(ref.pvalue - r["p_raw"]) < 1e-12
                 assert r["p_bonferroni"] == min(2 * r["p_raw"], 1.0)

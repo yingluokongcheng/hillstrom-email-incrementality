@@ -2,7 +2,7 @@
 
 Local retrospective analysis of the public three-arm Hillstrom email experiment. **No GitHub publication.** All 64,000 rows are retained, including 7,634 rows belonging to identical record patterns.
 
-[中文说明](README.zh-CN.md) · [Results report](reports/Hillstrom总体效果与地区探索.html) · [Full results](reports/effects_results.json) · [Original audit](history/audit/reports/Hillstrom数据审计.html)
+[中文说明](README.zh-CN.md) · [Results report](../../reports/Hillstrom总体效果与地区探索.html) · [Full results](../../reports/effects_results.json) · [Original audit](../audit/reports/Hillstrom数据审计.html)
 
 ## Primary results
 

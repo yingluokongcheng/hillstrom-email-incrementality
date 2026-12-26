@@ -3,7 +3,7 @@
   "tests_passed": true,
   "test_methods": 6,
   "test_log": "test_results.txt",
-  "independent_directory": "C:\\Users\\28600\\Documents\\Codex\\2026-10-16\\github-plugin-github-openai-curated-remote\\work\\hillstrom-audit-reproduction-20261017",
+  "independent_directory": "<local verification directory>",
   "network_block": "Python socket connect/connect_ex/create_connection/getaddrinfo blocked; not OS firewall",
   "reproduced_files": [
     {

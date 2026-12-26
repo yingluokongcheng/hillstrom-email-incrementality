@@ -13,6 +13,50 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import verify_reproduction as verifier
 
 
+class AssignmentTests(unittest.TestCase):
+    def setUp(self):
+        arms = ("Mens E-Mail", "Womens E-Mail", "No E-Mail")
+        self.rows = []
+        self.result = dict(n_retained=18, rows_dropped=0, primary=[],
+                           exploratory_regions=[], exploratory_visit=[])
+        for arm in arms:
+            for area in ("Urban", "Surburban", "Rural"):
+                row = dict(segment=arm, zip_code=area, visit=str(int(area != "Rural")),
+                           conversion=str(int(area == "Urban" and arm != arms[2])))
+                self.rows.extend([row, dict(row)])
+        for arm in arms[:2]:
+            common = dict(treatment=arm, control=arms[2])
+            self.result["primary"].append(dict(**common, outcome="conversion", n_treatment=6,
+                                               n_control=6, events_treatment=2, events_control=0))
+            self.result["exploratory_visit"].append(dict(**common, outcome="visit", n_treatment=6,
+                                                         n_control=6, events_treatment=4, events_control=4))
+            for region in ("Urban", "Suburban", "Rural"):
+                self.result["exploratory_regions"].append(dict(
+                    **common, outcome="conversion", region=region, n_treatment=2, n_control=2,
+                    events_treatment=2 if region == "Urban" else 0, events_control=0))
+
+    def test_repeated_rows_count_and_source_spelling_is_normalized(self):
+        verifier.verify_counts(iter(self.rows), self.result)
+        with self.assertRaises(ValueError):
+            verifier.verify_counts(self.rows[1:], self.result)
+
+    def test_each_comparison_must_match_its_own_counts(self):
+        for group in ("primary", "exploratory_visit", "exploratory_regions"):
+            for item in self.result[group]:
+                for field in ("events_control", "n_control", "events_treatment", "n_treatment"):
+                    with self.subTest(group=group, field=field), patch.dict(item, {field: item[field] + 1}):
+                        with self.assertRaisesRegex(ValueError, "count mismatch"):
+                            verifier.verify_counts(self.rows, self.result)
+
+    def test_repeated_or_missing_region_cannot_pass(self):
+        regions = self.result["exploratory_regions"]
+        with patch.dict(regions[2], region="Suburban"), self.assertRaisesRegex(ValueError, "Duplicate"):
+            verifier.verify_counts(self.rows, self.result)
+        regions.pop()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            verifier.verify_counts(self.rows, self.result)
+
+
 class ReproductionTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
