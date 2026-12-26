@@ -1,8 +1,8 @@
 {
   ".gitattributes": "6aeb8d4158a91166fc6bf5804906e111d5e80632548d1248999c091ad5771e07",
   ".gitignore": "598a0b5f7e7682869e7ba241393a18fac99fb28395f954931d505ed4241b1c20",
-  "README.md": "da81369dcef12fc02578c9b5a546f2ef39a3f547ea8e7badacf935162d544d59",
-  "README.zh-CN.md": "77cc7abfef780eb940180323d56d9d4a64d04ff7ae35b8d9b31c7592a1e19769",
+  "README.md": "bbc6f54eba0807ff4171b28b2ab4923ce967e4185951df16bab9096f252fdb9e",
+  "README.zh-CN.md": "0793dd7ebcaebeb18a80b5444856c6f000538129f5195157063a37e8c664b6b5",
   "Run_analysis.cmd": "9262c74eb0b82d84100d8e9886470dcf06aa7c67fb04e058c1a5b7eb227cc282",
   "config/execution.json": "da3c15cc4d967af7b11376f71f2e24e40589b727363cd58d1eef6e5e4de26c01",
   "config/plan.json": "f5cccb8b526a6b2ddd8c25599f07ee3e026ed60252904d84a3c7ec8636e97982",
@@ -11,11 +11,12 @@
   "docs/BUSINESS_CASE.md": "ecfde033e2c00fb3e1e33293af3879d70ab5b347a87e51f8ae6eca34f804a4db",
   "docs/EXECUTION_SCOPE.md": "ac5f57b867c43cb07b4c3044aba0707595b66420e75caf42d943ffaf860a3924",
   "docs/HISTORY.md": "d0dff31a9474cac4f297702344b78ec398df46af3ecb06a8fbef07dd5147b49d",
-  "docs/REPRODUCIBILITY.md": "46d4f2f4892c5b68907e07aa4fee1b328f0f5ef31c306628ed23ca75d2cd1e54",
-  "docs/STRUCTURE.md": "a53850bfc55055b8d836495d14a3686a445a5f17dfa2a1b877c985e4d47faa08",
+  "docs/REPRODUCIBILITY.md": "388049a7c2c35e75b944754de7cb8e9969df495c5343b41dd4d6086d29755853",
+  "docs/STRUCTURE.md": "149eebfe80443f2a5951b24d4643caf05f3a8c19ccf3f07e080b97daa96ca7c9",
   "docs/STUDY.md": "37eedca34cb1fcf15b074dc57b899d177cc6498fac650e11585c073a486797c6",
   "docs/audit_preservation.json": "7d02aded50c46f4dcf4bcee7f26478a7bde234e50f885c328f49e12d67cd427a",
   "docs/business-case.html": "804044e443e6c31f239f84645e715007a40c0d4db6a08544ac8d0eb04a1c99c2",
+  "docs/effects.svg": "320cb3d03c0e944b1e6aa6c8fda4503840532f86855aa35d9e738b81461f7f1e",
   "docs/effects_preservation.json": "7f428cc88b712bd240eb96cc8b97928c87944123cdf0ac5b3296834f7e16d115",
   "docs/pre_run_freeze.json": "780d5e986801bdc11ff25ad75cbb337cb204ea2bf28d8a7a8bccda4527350b5c",
   "history/audit/.gitignore": "95cccc6ce496943ecd788541fa86bb1a739fb79cecca3756ee53a8d810002932",
@@ -77,7 +78,10 @@
   "scripts/analyze.py": "a61e3fd4bda821020ef6c022668913ec3a489e2d81e30bc6158910ee23ac736e",
   "scripts/build_report.py": "58d9084b6e0e48baca5b1385f666d898f4114a9a9a2e813ee2717544657f86ce",
   "scripts/download_data.py": "194cb6a85bdc5d97e0ce17766742fd906abd6e7b85dfb3e1563a76c396fb69e7",
+  "scripts/plot_effects.py": "64eae4028df1ee5ccd26f8699b549fd2589d8fdedabef1b11f8cb9eb4123b611",
   "scripts/run_offline.py": "353ce6a0ae85f13602a9416d6cb023b041721d335f67d44b12b7c7f9d707f819",
-  "scripts/verify_reproduction.py": "91781c1aaec6734b90a75e9d50fa39ab0b545a93986686c14ad24c3ee560e5b4",
-  "tests/test_inference.py": "e5116d32b83a51f0299cfbe1fd4f75f87c515e887b81fd70781bf4b1460ed2aa"
+  "scripts/verify_reproduction.py": "e64276f4418b5540fe5770b81254668a96e14e8e0a6855deddc7bd7819c87956",
+  "tests/test_effect_plot.py": "3226f43963fd50fb0a0940d3cf9f8640ef444770b7a04c976098124921e720da",
+  "tests/test_inference.py": "e5116d32b83a51f0299cfbe1fd4f75f87c515e887b81fd70781bf4b1460ed2aa",
+  "tests/test_reproduction.py": "acbc383bebc798e95039c2d31b62d9bf5b1d070ec591b1979dc8d0382b53242d"
 }

@@ -10,6 +10,14 @@ Does assigning customers to a merchandise email increase their two-week purchase
 
 This portfolio project analyzes the historical, public Hillstrom dataset. It does not claim a newly conducted experiment or deployed business uplift.
 
+## What would change the decision?
+
+![Purchase rate differences versus no email. Both overall intervals clear the scenario benchmark. The rural women’s merchandise interval includes zero.](docs/effects.svg)
+
+**Both overall comparisons support a follow-up test.** The lower bound for women's merchandise is +0.1277 pp, just 0.0277 percentage points above the +0.10 pp scenario. Before expanding either campaign, set a threshold using margin and contact costs, keep a no-email control and measure unsubscribes. The regional estimates alone cannot justify different targeting rules.
+
+[Overall estimates](reports/primary_conversion.csv) · [All six regional comparisons](reports/exploratory_regions.csv) · [Chart source](scripts/plot_effects.py)
+
 ## What this project demonstrates
 
 - **Experiment analysis:** define the assignment-based population, outcome, estimand and comparison family before effect estimation.
@@ -48,19 +56,20 @@ The [execution record](docs/EXECUTION_SCOPE.md) documents a statistical-library 
 
 ## Run locally
 
-Python **3.12** was tested. No cloud account is needed. From the project directory on Windows:
+**Quick check with no raw data.** From the repository root, run `python scripts/plot_effects.py --check`. It reads the saved results, reconciles regional counts with the three assigned arms, checks the two confidence levels and verifies the bundled SVG. Omit `--check` to regenerate the figure. This step uses only the Python standard library and performs no new statistical tests.
+
+**Full reproduction.** Python **3.12** was tested. No cloud account is needed. From the project directory on Windows:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/download_data.py
-.\.venv\Scripts\python.exe scripts/run_offline.py
 .\.venv\Scripts\python.exe scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check
 ```
 
-Use a new destination for each verification. On macOS/Linux, use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`; those platforms have not been tested here. Installation and the explicit data download require network access. Thereafter analysis and HTML reporting run locally, with Python socket/DNS calls disabled during the analysis runner. This is not an operating-system firewall guarantee.
+Use a new destination **outside the repository** for each verification. The verifier runs the analysis in that copy, checks the complete set of seven outputs against the repository and writes new evidence only in the destination. Keep the copy local because it contains restored input data. On macOS/Linux, use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`; those platforms have not been tested here. Installation and the explicit data download require network access. Thereafter analysis and HTML reporting run locally, with Python socket/DNS calls disabled during the analysis runner. This is not an operating-system firewall guarantee.
 
-Open `reports/Hillstrom总体效果与地区探索.html` after the run. On a configured Windows environment, `Run_analysis.cmd` is a convenience launcher. Raw data and the row-level identical-record extract are restored by the checksum-checked downloader, not included in the public repository bundle. [Reproduction details and source provenance](docs/REPRODUCIBILITY.md).
+Open `../hillstrom-reproduction-check/reports/Hillstrom总体效果与地区探索.html` after verification. To rebuild directly in your own working copy, run `python scripts/run_offline.py` in the configured environment. That optional command replaces the seven current outputs in that copy. On a configured Windows environment, `Run_analysis.cmd` is a convenience launcher. Raw data and the row-level identical-record extract are restored by the checksum-checked downloader, not included in the public repository bundle. [Reproduction details and source provenance](docs/REPRODUCIBILITY.md).
 
 ## Limits of the evidence
 

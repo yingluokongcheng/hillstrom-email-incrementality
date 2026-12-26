@@ -26,9 +26,16 @@ The last file is regenerated from source and checked against the original audit 
 
 ## Verification
 
-Run `scripts/verify_reproduction.py --destination <new-folder>` after data restoration. It checks eight tests, independently validates ten score intervals, performs a separate CSV census, checks all 38 archived audit files against hashes, reruns analysis with Python socket/DNS disabled and compares all seven generated outputs byte for byte. It writes `reports/packaging_verification.json` and `reports/packaging_test_results.txt`; original verification records remain unchanged.
+For a review without raw data, run `python scripts/plot_effects.py --check` against the saved JSON. The plot checks group counts and the assigned denominators, keeps the two primary comparisons separate from all six regional comparisons and converts proportions to percentage points. It does not recompute the score intervals.
 
-The seven deterministic files are primary, regional, visit and spend CSVs; bootstrap group means; results JSON; and Chinese effect HTML. Verification timestamps and run paths are evidence metadata and are not deterministic analysis output. The archived audit scripts preserve historical local assumptions; use the root verifier for portability.
+For a full check, run `python scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check` after data restoration. Choose an unused path outside the repository. Run this **before** any in-place rebuild, so the repository's original reports remain the reference. The destination includes local raw inputs and must stay private.
+
+1. The verifier copies code, settings, restored inputs and archived material to the new destination. Its current `reports/` starts empty.
+2. It discovers the tests in the new copy and records the actual count. It runs the frozen analysis with Python socket/DNS calls disabled and requires exactly the seven expected outputs. Missing, extra or changed outputs fail verification.
+3. It independently checks ten score intervals, performs a separate CSV census and verifies all 38 archived audit files against their hashes.
+4. In the **destination** only, see `run.log`, `reports/packaging_verification.json` and `reports/packaging_test_results.txt`. The short names `verification.json` and `test_results.txt` in that reports folder support existing HTML links. Repository evidence remains untouched. Use a different new directory to investigate a failed run.
+
+The seven deterministic files are primary, regional, visit and spend CSVs; bootstrap group means; results JSON; and Chinese effect HTML. Verification timestamps and test timings vary by run. The new verification JSON omits local directory paths. The archived audit scripts preserve historical local assumptions; use the root verifier for portability.
 
 The [pre-run freeze](pre_run_freeze.json) checks the original scientific code, plan, dependency requirements and tests. A mismatch stops analysis. Do not rewrite hashes merely to bypass this guard.
 

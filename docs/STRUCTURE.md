@@ -10,6 +10,9 @@ hillstrom-email-incrementality/
 ├── data/raw/source_manifest.json # Source URL and expected hashes
 ├── docs/                        # Design, provenance, freeze, history
 ├── scripts/                     # Download, analysis, report, verification
+├── docs/effects.svg             # Overall and regional intervals
+├── tests/test_effect_plot.py    # Counts, units and interval checks
+├── tests/test_reproduction.py   # Isolation and output completeness
 ├── tests/test_inference.py       # Eight numerical/statistical tests
 ├── reports/                     # All results, HTML, screenshots, checks
 └── history/
@@ -21,6 +24,7 @@ hillstrom-email-incrementality/
 |---|---|
 | `scripts/download_data.py` | Fetch or reuse the exact hash-verified source; restore both analysis and audit caches and the row-level audit extract. |
 | `scripts/analyze.py` | Validate frozen settings; estimate primary effects, all six regional effects, visits and bootstrap mean-spend uncertainty. |
+| `scripts/plot_effects.py` | Regenerate or check the README figure from saved results using only the standard library. |
 | `scripts/build_report.py` | Render the static Chinese HTML report from result tables. |
 | `scripts/run_offline.py` | Run analysis and reporting with Python socket/DNS calls disabled. |
 | `scripts/verify_reproduction.py` | Run tests, reproduce in a new folder, compare seven outputs, check ten intervals against independent equations and verify the audit snapshot. |
