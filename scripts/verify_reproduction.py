@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 from html.parser import HTMLParser
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,28 +28,150 @@ EXPECTED_OUTPUTS = {
     "primary_conversion.csv",
 }
 TEST_LOG = "packaging_test_results.txt"
+FREEZE = "docs/pre_run_freeze.json"
+PRESERVATION = "docs/audit_preservation.json"
+SOURCE = "data/raw/source_manifest.json"
+RESULT = "reports/effects_results.json"
+FROZEN = {
+    "config/execution.json", "docs/EXECUTION_SCOPE.md", "scripts/analyze.py",
+    "requirements.txt", "tests/test_inference.py",
+}
+INPUTS = FROZEN | {
+    FREEZE, PRESERVATION, SOURCE, "README.md", "README.zh-CN.md", "Run_analysis.cmd",
+    "docs/APPROVED_PLAN_v1.md",
+    "scripts/build_report.py", "scripts/download_data.py", "scripts/plot_effects.py",
+    "scripts/run_offline.py", "scripts/verify_reproduction.py",
+    "tests/test_effect_plot.py", "tests/test_input_guards.py", "tests/test_reproduction.py",
+}
+PACKAGE_DIRS = ("config/", "docs/", "scripts/", "tests/", "history/effects-v1/")
+RAW = {"data/raw/hillstrom.csv": "csv_sha256", "data/raw/hillstrom.source.csv.gz": "download_sha256"}
+LOCAL_AUDIT = set(RAW) | {"reports/identical_rows.csv"}
+AUDIT = "history/audit/"
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def read_input(source, name, digest=None):
+    """Read one package-relative file, rejecting redirection through directory links."""
+    if any(not re.fullmatch(r"[\w.-]+", part) or part in (".", "..") for part in name.split("/")):
+        raise ValueError("Invalid relative path in package inventory")
+    path = source / name
+    try:
+        if path.resolve() != source.resolve() / name or path.is_symlink():
+            raise ValueError(f"Linked input: {name}")
+        if not path.is_file():
+            raise ValueError(f"Missing required input: {name}")
+        data = path.read_bytes()
+    except (OSError, RuntimeError):
+        raise ValueError(f"Cannot read input: {name}") from None
+    if digest is not None and hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"SHA-256 mismatch: {name}")
+    return data
+
+
+def read_record(source, name, digest=None):
+    data = read_input(source, name, digest)
+    try:
+        record = json.loads(data)
+    except ValueError:
+        raise ValueError(f"Invalid JSON: {name}") from None
+    if not isinstance(record, dict):
+        raise ValueError(f"Expected a JSON object: {name}")
+    return record
+
+
+def check_runtime(expected):
+    """Match the version strings and text-mode newlines used by the frozen analyzer."""
+    actual = {"python": platform.python_version()}
+    for package in ("numpy", "pandas", "scipy", "statsmodels"):
+        try:
+            actual[package] = metadata.version(package)
+        except metadata.PackageNotFoundError:
+            actual[package] = "missing"
+    if not isinstance(expected, dict) or expected.keys() != actual.keys():
+        raise ValueError(f"Invalid environment record: {RESULT}")
+    failures = [f"{name} requires {expected[name]}, found {value}"
+                for name, value in actual.items() if value != expected[name]]
+    if os.linesep != "\r\n":
+        failures.append("Windows CRLF text output required")
+    if failures:
+        raise ValueError("Strict reproduction environment mismatch: " + ", ".join(failures))
+
+
+def preflight(source):
+    """Validate the saved baseline and return only files needed for an isolated rerun."""
+    if not __debug__:
+        raise ValueError("Run without -O; the frozen checks require assertions")
+    manifest_hash = hashlib.sha256(read_input(source, "file_manifest.json")).hexdigest()
+    manifest = read_record(source, "file_manifest.json", manifest_hash)
+    references = {"reports/" + name for name in EXPECTED_OUTPUTS}
+    inputs = INPUTS | {name for name in manifest if name.startswith(PACKAGE_DIRS)}
+    for name in sorted(inputs | references):
+        if not isinstance(manifest.get(name), str):
+            raise ValueError(f"Missing checksum in file_manifest.json: {name}")
+    for name in sorted(references - {RESULT}):
+        read_input(source, name, manifest[name])
+    check_runtime(read_record(source, RESULT, manifest[RESULT]).get("environment"))
+
+    frozen = read_record(source, FREEZE, manifest[FREEZE]).get("sha256")
+    if not isinstance(frozen, dict) or frozen.keys() != FROZEN:
+        raise ValueError(f"Expected the five frozen inputs in {FREEZE}")
+    for name in sorted(FROZEN):
+        if frozen[name] != manifest[name]:
+            raise ValueError(f"Frozen checksum conflicts with file_manifest.json: {name}")
+
+    audit = read_record(source, PRESERVATION, manifest[PRESERVATION])
+    tracked = {name[len(AUDIT):] for name in manifest if name.startswith(AUDIT)}
+    if len(audit) != 38 or tracked != audit.keys() - LOCAL_AUDIT or not LOCAL_AUDIT <= audit.keys():
+        raise ValueError(f"Expected 38 audit entries matching file_manifest.json in {PRESERVATION}")
+    plan = {name: manifest[name] for name in inputs}
+    # Preserve the source inventory linked from HISTORY.md. No old reports are copied.
+    plan["file_manifest.json"] = manifest_hash
+    for name, digest in audit.items():
+        if not isinstance(digest, str) or (name in tracked and manifest[AUDIT + name] != digest):
+            raise ValueError(f"Invalid or conflicting audit checksum: {AUDIT}{name}")
+        plan[AUDIT + name] = digest
+    raw = read_record(source, SOURCE, manifest[SOURCE])
+    for name, field in RAW.items():
+        if raw.get(field) != audit[name]:
+            raise ValueError(f"Source and audit checksums disagree: {name}")
+        plan[name] = audit[name]
+    for name, digest in sorted(plan.items()):
+        read_input(source, name, digest)
+    return plan
+
+
+def checked_destination(destination):
+    """Verify the requested directory and its parents before copying local data."""
+    path = Path(os.path.abspath(destination))
+    for part in (*reversed(path.parents), path):
+        if part.is_symlink() or getattr(part, "is_junction", lambda: False)():
+            raise ValueError("Use a new directory without redirected parents")
+    if destination.resolve() != path:
+        raise ValueError("Use a new directory without redirected parents")
+    return path
+
+
 def prepare_destination(source, destination):
-    dest = destination.resolve()
+    dest = checked_destination(destination)
     if dest.is_relative_to(source.resolve()):
         raise ValueError("Use a new directory outside the source repository")
-    if destination.is_symlink() or dest.exists():
+    if dest.exists():
         raise ValueError("Use a new directory; existing evidence is preserved")
-    for name in ["docs/pre_run_freeze.json", "data/raw/hillstrom.csv",
-                 "scripts/analyze.py", "scripts/build_report.py", "scripts/run_offline.py"]:
-        if not (source / name).is_file():
-            raise ValueError(f"Missing required input: {name}")
+    plan = preflight(source)
+    checked_destination(dest)
     dest.mkdir(parents=True, exist_ok=False)
-    # Do not copy reports. Every file compared below must come from this run.
-    for folder in ["config", "docs", "data", "scripts", "tests", "history"]:
-        shutil.copytree(source / folder, dest / folder, ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ["requirements.txt", "README.md", "README.zh-CN.md"]:
-        shutil.copy2(source / name, dest / name)
+    # Recheck the exact bytes copied. Never seed reports or include unlisted local files.
+    for name, digest in plan.items():
+        target = dest / name
+        checked_destination(target.parent)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        data = read_input(source, name, digest)
+        checked_destination(target)
+        with target.open("xb") as stream:
+            stream.write(data)
     (dest / "reports").mkdir()
     return dest
 
@@ -71,9 +195,11 @@ def run_logged(dest, args, log):
 def run_tests(dest):
     output = run_logged(dest, ["-m", "unittest", "discover", "-s", "tests", "-v"],
                         f"reports/{TEST_LOG}")
-    summary = re.search(r"^Ran (\d+) tests? in ", output, flags=re.MULTILINE)
+    # unittest adds a suffix to OK for skips and expected failures.
+    summary = re.search(r"^Ran (\d+) tests? in \d+(?:\.\d+)?s\r?\n(?:\r?\n)?OK(?:\r?\n)?\Z",
+                        output, flags=re.MULTILINE)
     if not summary or int(summary[1]) == 0:
-        raise ValueError("No completed unit tests found")
+        raise ValueError(f"Expected a complete unit test run with no skips; see reports/{TEST_LOG}")
     return int(summary[1])
 
 
@@ -224,12 +350,26 @@ def verify(source, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--destination", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--destination", type=Path, help="New directory outside the repository")
+    mode.add_argument("--preflight-only", action="store_true",
+                      help="Validate runtime, inputs and reference reports without writing files")
     args = parser.parse_args()
     try:
-        summary = verify(ROOT, args.destination)
+        if args.preflight_only:
+            plan = preflight(ROOT)
+            summary = {
+                "preflight_passed": True,
+                "archived_audit_verified": sum(name.startswith(AUDIT) for name in plan),
+                "frozen_inputs_verified": len(FROZEN),
+                "reference_outputs_verified": len(EXPECTED_OUTPUTS),
+            }
+        else:
+            summary = verify(ROOT, args.destination)
     except (RuntimeError, ValueError) as exc:
         parser.error(str(exc))
+    except OSError as exc:
+        parser.error(f"File operation failed ({type(exc).__name__}); check access and destination")
     print(json.dumps(summary))
 
 

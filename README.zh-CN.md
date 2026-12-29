@@ -21,7 +21,7 @@
 | 男装商品邮件 | +0.6805 | [+0.4771, +0.8922] | 3.0484e-13 |
 | 女装商品邮件 | +0.3111 | [+0.1277, +0.4992] | 0.0003143 |
 
-两个区间下界均高于 +0.10 个百分点，但女装邮件下界距离基准较近。该基准仅为情景，不等于利润门槛；没有直接检验两种邮件谁更优。邮件名称指商品类别，不代表客户性别。
+校正 p 值检验的是购买率差为零。+0.10 个百分点只与校正后的近似区间对照。两个区间下界均高于该基准，但女装邮件下界距离基准较近。该基准仅为情景，不等于利润门槛；没有直接检验两种邮件谁更优。邮件名称指商品类别，不代表客户性别。
 
 全部六个地区结果都保留。农村女装邮件的名义 95% 区间为 **[−0.1599, +0.8464] 个百分点**，跨过零：不能断言无效，也不能据此断言地区间效果不同。访问率和含零消费额的分析均为探索结果。
 
@@ -37,10 +37,18 @@
 
 ## 本地运行与历史
 
-按 [英文主页](README.md#run-locally) 创建 Python 3.12 环境、安装固定依赖、显式下载并核验数据，然后离线分析。无需 Google Cloud。首次安装和下载需要联网；后续可离线运行。
+**已有环境时离线复现。** 在仓库根目录操作。严格比对要求 Windows 的 CRLF 换行和 Python 3.12.14，因为结果 JSON 记录了 Python 补丁版本，JSON 和 HTML 的换行也影响文件字节。版本或换行不同可先核对汇总图，不能将文件差异直接解释为统计结果变化。用已装齐[固定依赖](requirements.txt)的解释器替换示例中的 `.\.venv\Scripts\python.exe`。
 
-建议用 `python scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check` 在仓库外的新目录复现。程序核对七份输出和原审计记录，把本次验证证据写入新目录，保留仓库中的历史报告。新目录会包含原始数据，请留在本地。直接运行 `scripts/run_offline.py` 则会重建当前工作副本中的七份输出。
+将已核验的压缩缓存放在私有工作副本的 `data/raw/hillstrom.source.csv.gz`。若五份本地文件已齐，跳过第一条。
 
-中文完整报告：[总体效果与地区探索](reports/Hillstrom总体效果与地区探索.html)；原审计报告：[数据审计](history/audit/reports/Hillstrom数据审计.html)。HTML 请下载后在浏览器打开，GitHub 文件页不直接渲染报告。
+```powershell
+.\.venv\Scripts\python.exe -B scripts/download_data.py --offline
+.\.venv\Scripts\python.exe -B scripts/verify_reproduction.py --preflight-only
+.\.venv\Scripts\python.exe -B scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check
+```
 
-归档网页保留原分析时的发布状态。公开验证记录中的本机目录已替换为占位符，原始校验清单和分析数值保留。原数据、审计和效果版本均保留在本地。公开仓库包含全部分析汇总、历史代码与校验记录；原始客户行和相同行明细不随包发布，可通过下载脚本按哈希恢复。原文件记录与新打包验证分开，详见 [历史说明](docs/HISTORY.md)。本版经确认发布至 [hillstrom-email-incrementality](https://github.com/yingluokongcheng/hillstrom-email-incrementality)，英文 README 为主页。
+第一条只用本地压缩文件补齐缺失项，不会联网。第二条只读检查环境、缓存、5 个冻结文件、7 份对照输出和 38 项审计记录。第三条在仓库外的新目录重跑测试和效果分析。每次使用不同的新目录，保留原报告。请选择普通本地目录。目标路径或其上级目录含 Windows 目录联接或符号链接时，验证器会停止。成功时确认 `all_byte_identical` 为 true、独立区间检查为 10 项、审计哈希核验为 38 项。本轮不重跑历史审计。新目录和恢复输入后的工作副本均含逐行数据，请留在本地。
+
+**首次配置。** 仅在需要安装或获取数据时，按[英文说明](README.md#first-setup-with-internet-access)使用仓库根目录脚本。历史审计 README 的命令针对旧目录结构。直接运行 `Run_analysis.cmd` 或 `scripts/run_offline.py` 会在原处重建七份输出，建议先保留独立副本。
+
+[公开仓库](https://github.com/yingluokongcheng/hillstrom-email-incrementality) · [历史快照](https://github.com/yingluokongcheng/hillstrom-email-incrementality/tree/0db7d606f8d60afabfb0764fee193663a2cf0576)。英文主页、分析汇总、历史代码与校验记录均保留。归档网页保留原分析时的发布状态。原始客户行和相同行明细只在本地按哈希恢复。原文件记录与新验证分开，详见[历史说明](docs/HISTORY.md)。

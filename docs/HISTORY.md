@@ -8,7 +8,7 @@
 
 Three historical JSON files now use a placeholder for the original local directory. This is the only field changed in [audit verification](../history/audit/reports/verification.json), [effect verification](../reports/verification.json) and [packaging verification](../reports/packaging_verification.json). All timestamps, numerical checks and output hashes remain intact. The English and Chinese effects-v1 README links now resolve from their archive folder.
 
-The audit inventory used by the current verifier reflects the redacted file. The [original audit manifest](../history/audit/file_manifest.json), [original effects manifest](../history/effects-v1/file_manifest.json) and [effects preservation record](effects_preservation.json) retain the earlier hashes for provenance. Those historical hashes differ for edited copies. No scientific freeze hash has changed.
+This working copy contains four PNG screenshots with the same decoded RGB pixels as the original JPEGs. The two audit screenshots are covered by the current audit inventory. The audit inventory also reflects the redacted verification file. The [original audit manifest](../history/audit/file_manifest.json), [original effects manifest](../history/effects-v1/file_manifest.json) and [effects preservation record](effects_preservation.json) retain the earlier hashes for provenance. Those historical hashes differ for edited copies. No scientific freeze hash has changed.
 
 ## Reading older reports
 

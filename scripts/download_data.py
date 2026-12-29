@@ -1,5 +1,6 @@
 """Restore the exact audited data cache; explicitly separate from offline analysis."""
 
+import argparse
 import gzip
 import hashlib
 import io
@@ -18,17 +19,42 @@ def sha(content):
     return hashlib.sha256(content).hexdigest()
 
 
+def check_location(path):
+    """Reject redirected parents as well as links at the final file."""
+    relative = path.relative_to(ROOT)
+    current = ROOT
+    for part in relative.parts:
+        current = current / part
+        if (current.is_symlink() or getattr(current, "is_junction", lambda: False)()
+                or current.resolve() != current):
+            raise CacheError(f"Linked cache location: {relative.as_posix()}")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline", action="store_true",
+                        help="Require the local compressed source. Never request a download.")
+    args = parser.parse_args()
     folder = ROOT / "data/raw"
-    source = json.loads((folder / "source_manifest.json").read_text(encoding="utf-8"))
-    preservation = json.loads((ROOT / "docs/audit_preservation.json").read_text(encoding="utf-8"))
     raw = folder / "hillstrom.csv"
     packed = folder / "hillstrom.source.csv.gz"
     audit = ROOT / "history/audit"
     record = audit / "reports/identical_rows.csv"
+    manifest = folder / "source_manifest.json"
+    inventory = ROOT / "docs/audit_preservation.json"
+    archived_raw = audit / "data/raw" / raw.name
+    archived_packed = audit / "data/raw" / packed.name
+    for path in (manifest, inventory, raw, packed, archived_raw, archived_packed, record):
+        check_location(path)
+    source = json.loads(manifest.read_text(encoding="utf-8"))
+    preservation = json.loads(inventory.read_text(encoding="utf-8"))
 
-    if packed.exists():
+    if packed.exists() and not packed.is_file():
+        raise CacheError("Expected a regular file at data/raw/hillstrom.source.csv.gz")
+    if packed.is_file():
         payload = packed.read_bytes()
+    elif args.offline:
+        raise CacheError("Offline restore requires data/raw/hillstrom.source.csv.gz. No download attempted.")
     else:
         request = urllib.request.Request(
             source["source_url"], headers={"User-Agent": "HillstromReproduction/1.0"}
@@ -57,16 +83,19 @@ def main():
     missing = []
     for path, content in (
         (raw, data), (packed, payload),
-        (audit / "data/raw" / raw.name, data), (audit / "data/raw" / packed.name, payload),
+        (archived_raw, data), (archived_packed, payload),
         (record, extract),
     ):
-        if not path.exists() and not path.is_symlink():
+        check_location(path)
+        if not path.exists():
             missing.append((path, content))
         elif path.is_symlink() or not path.is_file() or path.read_bytes() != content:
             raise CacheError(f"Changed cache: {path.relative_to(ROOT).as_posix()}")
 
     for path, content in missing:
+        check_location(path)
         path.parent.mkdir(parents=True, exist_ok=True)
+        check_location(path)
         with path.open("xb") as stream:
             stream.write(content)
     print("Exact data cache and row-level audit extract ready; source metadata unchanged.")
@@ -77,5 +106,5 @@ if __name__ == "__main__":
         main()
     except CacheError as exc:
         raise SystemExit(str(exc)) from None
-    except (OSError, ValueError, KeyError, TypeError, EOFError, ImportError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, EOFError, ImportError, RuntimeError) as exc:
         raise SystemExit(f"Cache restoration failed ({type(exc).__name__}); check source and manifests.") from None

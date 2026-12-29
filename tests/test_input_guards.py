@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
@@ -27,8 +29,9 @@ class InputGuards(unittest.TestCase):
         for name in ("download_data.py", "run_offline.py"):
             shutil.copyfile(SCRIPTS / name, self.root / "scripts" / name)
 
-    def run_script(self, name, error=None, optimize=False):
+    def run_script(self, name, error=None, optimize=False, extra=()):
         args = [sys.executable, "-B", "-O" if optimize else "-E", f"scripts/{name}.py"]
+        args.extend(extra)
         result = subprocess.run(args, cwd=self.root, capture_output=True)
         if error is None:
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -36,6 +39,36 @@ class InputGuards(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(error.encode(), result.stderr)
             self.assertNotIn(str(self.root).encode(), result.stderr)
+
+    def test_redirected_parent_is_rejected_before_any_file_is_read(self):
+        # Simulate directory redirection without creating a link or requiring privileges.
+        spec = importlib.util.spec_from_file_location("cache_restore", SCRIPTS / "download_data.py")
+        loader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loader)
+        loader.ROOT = self.root.resolve()
+        for name in ("data/raw", "docs", "history/audit/data", "history/audit/reports"):
+            parent = loader.ROOT / name
+
+            def redirected(path):
+                return loader.ROOT / "outside" if path == parent else path
+
+            with self.subTest(name=name), patch.object(Path, "resolve", redirected), \
+                    patch.object(sys, "argv", ["download_data.py", "--offline"]), \
+                    patch.object(Path, "read_text", side_effect=AssertionError("early read")), \
+                    patch.object(Path, "write_bytes", side_effect=AssertionError("early write")), \
+                    self.assertRaisesRegex(loader.CacheError, "Linked cache location"):
+                loader.main()
+        self.assertFalse((self.root / "history").exists())
+        self.assertFalse((self.root / "outside").exists())
+
+    def test_offline_missing_archive_stops_before_reading_a_url_or_writing(self):
+        raw = self.root / "data/raw"
+        manifest = raw / "source_manifest.json"
+        manifest.write_bytes(b"{}")  # No source URL to fall back to.
+        (self.root / "docs/audit_preservation.json").write_bytes(b"{}")
+        self.run_script("download_data", "No download attempted", extra=("--offline",))
+        self.assertEqual(list(raw.iterdir()), [manifest])
+        self.assertFalse((self.root / "history").exists())
 
     def test_downloader_validates_before_writing_even_under_optimization(self):
         csv = b"x\n1\n2\n1\n"
@@ -62,7 +95,8 @@ class InputGuards(unittest.TestCase):
                 self.assertFalse((audit / "data").exists())
                 self.assertEqual(record.read_bytes(), b"changed")
         record.unlink()
-        self.run_script("download_data")
+        self.run_script("download_data", extra=("--offline",))
+        self.run_script("download_data")  # A complete local cache is also reusable by default.
         self.assertEqual(record.read_bytes(), extract)
         for folder in (raw, audit / "data/raw"):
             self.assertEqual((folder / "hillstrom.csv").read_bytes(), csv)

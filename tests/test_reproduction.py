@@ -1,5 +1,6 @@
 """Exercise the verifier with temporary fixtures, never a recursive test run."""
 
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -78,6 +79,37 @@ class ReproductionTests(unittest.TestCase):
         self.assertFalse((self.reports / "nested").exists())
         self.assertFalse((self.source / "nested").exists())
 
+    def test_redirected_parent_stops_before_preflight_and_copy(self):
+        parent = self.dest.parent
+        for kind in ("is_symlink", "is_junction"):
+            with self.subTest(kind=kind), patch.object(Path, kind, lambda p: p == parent, create=True), \
+                    patch.object(verifier, "preflight") as inspect:
+                with self.assertRaisesRegex(ValueError, "redirected"):
+                    verifier.prepare_destination(self.source, self.dest)
+                inspect.assert_not_called()
+                self.assertFalse(self.dest.exists())
+
+    def test_redirect_during_preflight_stops_before_creation(self):
+        original = Path.resolve
+        target = self.dest
+        redirected = False
+
+        def redirect(path, *args, **kwargs):
+            if redirected and path == target:
+                return target.parent / "elsewhere"
+            return original(path, *args, **kwargs)
+
+        def change_parent(source):
+            nonlocal redirected
+            redirected = True
+            return {}
+
+        with patch.object(Path, "resolve", redirect), patch.object(verifier, "preflight", change_parent):
+            with self.assertRaisesRegex(ValueError, "redirected"):
+                verifier.prepare_destination(self.source, target)
+        self.assertFalse(target.exists())
+        self.assertFalse((target.parent / "elsewhere").exists())
+
     def test_empty_partial_extra_and_changed_outputs_fail(self):
         self.dest.mkdir()
         (self.dest / verifier.TEST_LOG).write_bytes(b"not an analysis output")
@@ -102,7 +134,11 @@ class ReproductionTests(unittest.TestCase):
 
     def test_zero_malformed_or_failed_test_run_rejected(self):
         (self.dest / "reports").mkdir(parents=True)
-        for code, message in [(0, "Ran 0 tests in 0.00s"), (0, ""), (1, "Ran 4 tests in 0.01s")]:
+        for code, message in [(0, "Ran 0 tests in 0.00s\n\nOK\n"), (0, ""),
+                              (0, "Ran 4 tests in 0.01s\n"),
+                              (0, "Ran 4 tests in 0.01s\n\nOK (skipped=1)\n"),
+                              (0, "Ran 4 tests in 0.01s\n\nOK (expected failures=1)\n"),
+                              (1, "Ran 4 tests in 0.01s\n\nOK\n")]:
             result = subprocess.CompletedProcess([], code, "", message)
             with self.subTest(message=message), patch.object(subprocess, "run", return_value=result):
                 with self.assertRaises((RuntimeError, ValueError)):
@@ -121,24 +157,123 @@ class ReproductionTests(unittest.TestCase):
         self.assertIn(b"without -O", result.stderr)
         self.assertEqual(list(self.dest.iterdir()), [])
 
-    def test_evidence_is_fresh_local_and_counted_from_discovery(self):
-        for folder in ["config", "docs", "data/raw", "scripts", "tests", "history/audit"]:
-            (self.source / folder).mkdir(parents=True)
-        for name in ["docs/pre_run_freeze.json", "data/raw/hillstrom.csv", "scripts/analyze.py",
-                     "scripts/build_report.py", "scripts/run_offline.py", "requirements.txt",
-                     "README.md", "README.zh-CN.md"]:
-            (self.source / name).touch()
+    def make_package(self):
+        """Build only synthetic files, including the five untracked cache entries."""
+        def put(name, data):
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+        def record(name, payload):
+            put(name, json.dumps(payload).encode("utf-8"))
+
+        for name in verifier.INPUTS:
+            put(name, b"input")
+        put("docs/STUDY.md", b"documentation")
+        record(verifier.FREEZE, {"sha256": {name: verifier.sha(self.source / name)
+                                            for name in verifier.FROZEN}})
         inventory = {}
-        for i in range(38):
-            path = self.source / "history/audit" / str(i)
-            path.write_bytes(b"archive")
-            inventory[path.name] = verifier.sha(path)
-        (self.source / "docs/audit_preservation.json").write_text(json.dumps(inventory), encoding="utf-8")
+        for name in verifier.LOCAL_AUDIT | {f"item-{i}" for i in range(35)}:
+            put(verifier.AUDIT + name, name.encode())
+            inventory[name] = verifier.sha(self.source / verifier.AUDIT / name)
+        record(verifier.PRESERVATION, inventory)
+        for name in verifier.RAW:
+            put(name, name.encode())
+        record(verifier.SOURCE, {field: inventory[name] for name, field in verifier.RAW.items()})
         for name in verifier.EXPECTED_OUTPUTS:
             (self.reports / name).write_bytes(b"fixed")
+        self.environment = dict(python="3.12.14", numpy="2", pandas="2", scipy="1", statsmodels="0")
+        record(verifier.RESULT, {"environment": self.environment})
+        self.enterContext(patch.object(verifier.platform, "python_version", return_value="3.12.14"))
+        self.enterContext(patch.object(verifier.metadata, "version", side_effect=self.environment.__getitem__))
+        self.enterContext(patch.object(verifier.os, "linesep", "\r\n"))
         (self.reports / verifier.HTML_REPORT).write_bytes(
             b'<a href="verification.json">JSON</a><a href="test_results.txt">tests</a>'
         )
+        tracked = (verifier.INPUTS | {"docs/STUDY.md"}
+                   | {verifier.AUDIT + name for name in inventory.keys() - verifier.LOCAL_AUDIT}
+                   | {"reports/" + name for name in verifier.EXPECTED_OUTPUTS})
+        record("file_manifest.json", {name: verifier.sha(self.source / name) for name in tracked})
+
+    def test_preflight_only_never_starts_analysis_or_creates_files(self):
+        self.make_package()
+        before = {p: p.read_bytes() for p in self.source.rglob("*") if p.is_file()}
+        with patch.object(verifier, "ROOT", self.source), patch.object(subprocess, "run") as run, \
+                patch.object(sys, "argv", ["verify_reproduction.py", "--preflight-only"]), \
+                patch.object(sys, "stdout", new_callable=io.StringIO) as output:
+            verifier.main()
+        run.assert_not_called()
+        self.assertEqual(json.loads(output.getvalue()), {
+            "preflight_passed": True, "archived_audit_verified": 38,
+            "frozen_inputs_verified": 5, "reference_outputs_verified": 7,
+        })
+        self.assertEqual(before, {p: p.read_bytes() for p in self.source.rglob("*") if p.is_file()})
+
+    def test_mismatched_runtime_rejected_before_destination(self):
+        self.make_package()
+        for key in self.environment:
+            with self.subTest(key=key), patch.dict(self.environment, {key: "changed"}), \
+                    patch.object(verifier.platform, "python_version", return_value=self.environment["python"]):
+                with self.assertRaisesRegex(ValueError, key):
+                    verifier.verify(self.source, self.dest)
+                self.assertFalse(self.dest.exists())
+        with patch.object(verifier.os, "linesep", "\n"), self.assertRaisesRegex(ValueError, "CRLF"):
+            verifier.verify(self.source, self.dest)
+        self.assertFalse(self.dest.exists())
+
+    def test_changed_or_missing_inputs_and_rewritten_reports_rejected_before_destination(self):
+        self.make_package()
+        names = (verifier.FROZEN | set(verifier.RAW) | {verifier.AUDIT + name for name in verifier.LOCAL_AUDIT}
+                 | {"history/audit/item-34"} | {"reports/" + name for name in verifier.EXPECTED_OUTPUTS})
+        for name in sorted(names):
+            path = self.source / name
+            data = path.read_bytes()
+            with self.subTest(name=name):
+                path.write_bytes(b"rewritten")
+                with self.assertRaises(ValueError) as error:
+                    verifier.verify(self.source, self.dest)
+                self.assertIn(name, str(error.exception))
+                self.assertNotIn(str(self.source), str(error.exception))
+                self.assertFalse(self.dest.exists())
+                path.write_bytes(data)
+        (self.source / "history/audit/reports/identical_rows.csv").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing required input: history/audit/reports/identical_rows"):
+            verifier.verify(self.source, self.dest)
+        self.assertFalse(self.dest.exists())
+
+    def test_unlisted_files_do_not_enter_rerun(self):
+        self.make_package()
+        extras = ["scripts/notes.py", "tests/test_unlisted.py", "data/raw/other.csv",
+                  "docs/notes.md", "history/audit/other.txt"]
+        for name in extras:
+            (self.source / name).write_bytes(b"local")
+        verifier.prepare_destination(self.source, self.dest)
+        for name in extras:
+            self.assertFalse((self.dest / name).exists())
+        self.assertEqual(list((self.dest / "reports").iterdir()), [])
+        expected = {"README.md", "README.zh-CN.md", "docs/STUDY.md", "file_manifest.json", "Run_analysis.cmd"}
+        for name in expected | set(verifier.RAW) | {verifier.AUDIT + name for name in verifier.LOCAL_AUDIT}:
+            self.assertEqual((self.dest / name).read_bytes(), (self.source / name).read_bytes())
+
+    def test_conflicting_manifests_fail_before_copy(self):
+        self.make_package()
+        path = self.source / "file_manifest.json"
+        manifest = json.loads(path.read_bytes())
+        for name in ("config/execution.json", "history/audit/item-0"):
+            with self.subTest(name=name):
+                changed = self.source / name
+                original = changed.read_bytes()
+                changed.write_bytes(b"new local version")
+                # Re-hashing a modified file must not bypass the independent records.
+                path.write_text(json.dumps(manifest | {name: verifier.sha(changed)}), encoding="utf-8")
+                with self.assertRaises(ValueError) as error:
+                    verifier.verify(self.source, self.dest)
+                self.assertIn(name, str(error.exception))
+                self.assertFalse(self.dest.exists())
+                changed.write_bytes(original)
+
+    def test_evidence_is_fresh_local_and_counted_from_discovery(self):
+        self.make_package()
         for name in ("packaging_verification.json", verifier.TEST_LOG, "verification.json", "test_results.txt"):
             (self.reports / name).write_bytes(b"historical")
         original = {p.name: p.read_bytes() for p in self.reports.iterdir()}
@@ -146,7 +281,7 @@ class ReproductionTests(unittest.TestCase):
         def simulate(args, *, cwd, **kwargs):
             self.assertEqual(cwd, self.dest.resolve())
             if "unittest" in args:
-                return subprocess.CompletedProcess(args, 0, "", f"{cwd}\nRan 17 tests in 0.01s\nOK\n")
+                return subprocess.CompletedProcess(args, 0, "", f"{cwd}\nRan 17 tests in 0.01s\n\nOK\n")
             self.assertEqual(args[-1], "scripts/run_offline.py")
             for name in verifier.EXPECTED_OUTPUTS:
                 output = cwd / "reports" / name

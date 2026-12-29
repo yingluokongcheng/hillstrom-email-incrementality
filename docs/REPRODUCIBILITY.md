@@ -1,6 +1,6 @@
 # Data provenance and reproduction
 
-Use the commands in the [README](../README.md#run-locally). The first install and explicit data download require internet access. With the pinned environment and verified data cache present, the analysis runner and static reports work offline. Only Windows with Python 3.12 has been exercised here; an isolated directory rerun uses the existing pinned runtime, not an independently installed machine.
+Use the commands in the [README](../README.md#run-locally). The first install and explicit data download require internet access. With the pinned environment and verified data cache present, the analysis runner and static reports work offline. Only Windows with Python 3.12.14 has been exercised here; an isolated directory rerun uses the existing pinned runtime, not an independently installed machine.
 
 ## Source
 
@@ -22,17 +22,21 @@ history/audit/data/raw/hillstrom.source.csv.gz
 history/audit/reports/identical_rows.csv
 ```
 
+With `--offline`, the root downloader requires `data/raw/hillstrom.source.csv.gz` and never requests a URL. The original audit scripts in `history/` assume an earlier layout. Use the root scripts for this package.
+
 The downloader validates the input hashes, regenerates the last file in memory and checks existing copies before writing any missing files. A conflicting copy stops restoration. Existing copies are never overwritten. Historical source metadata is left unchanged. Archived audit links to that extract become available after this step. All aggregate results and all reported regions are included without downloading data. No secret or cloud account is needed.
 
 ## Verification
 
 For a review without raw data, run `python scripts/plot_effects.py --check` against the saved JSON. The plot checks group counts and the assigned denominators, keeps the two primary comparisons separate from all six regional comparisons and converts proportions to percentage points. It does not recompute the score intervals.
 
-For a full check, run `python scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check` after data restoration. Choose an unused path outside the repository. Run this **before** any in-place rebuild, so the repository's original reports remain the reference. The destination includes local raw inputs and must stay private.
+Follow the [offline commands](../README.md#strict-reproduction-with-an-existing-local-cache) after data restoration. Use the same interpreter for every step. Run `.\.venv\Scripts\python.exe -B scripts/verify_reproduction.py --preflight-only` to check the five frozen files, the source and audit inventories, seven reference outputs, CRLF text output and the Python, NumPy, pandas, SciPy and statsmodels versions recorded in the original JSON. This check does not install or fetch anything. It does not guarantee that all dependencies can import.
 
-1. The verifier copies code, settings, restored inputs and archived material to the new destination. Its current `reports/` starts empty.
+For the full comparison, use `--destination ../hillstrom-reproduction-check` in place of `--preflight-only`. Choose an unused path outside the repository. Use a private local folder with no junctions or symbolic links in the destination or its parents. If the verifier reports redirected parents, choose another folder and leave existing links in place. The offline restore also checks the cache and audit paths for redirection. Keep the working directories stable during the run. These checks cannot rule out a concurrent change between checking a path and opening it. Run this **before** any in-place rebuild, so the repository's original reports remain the reference. The destination includes local raw inputs and must stay private.
+
+1. The verifier checks each input before copying only the listed materials and verified local data. The destination starts with an empty root `reports/` directory. Its `file_manifest.json` describes the original package. Only newly generated evidence describes the current run.
 2. It discovers the tests in the new copy and records the actual count. It runs the frozen analysis with Python socket/DNS calls disabled and requires exactly the seven expected outputs. Missing, extra or changed outputs fail verification.
-3. It independently checks ten score intervals, recounts purchases and visits from the raw CSV by assigned arm and purchases by region and verifies all 38 archived audit files against their hashes.
+3. It independently checks ten score intervals, recounts purchases and visits from the raw CSV by assigned arm and purchases by region and verifies all 38 archived audit files against their hashes. It does not rerun the historical audit.
 4. In the **destination** only, see `run.log`, `reports/packaging_verification.json` and `reports/packaging_test_results.txt`. The short names `verification.json` and `test_results.txt` in that reports folder support existing HTML links. Repository evidence remains untouched. Use a different new directory to investigate a failed run.
 
 The seven deterministic files are primary, regional, visit and spend CSVs; bootstrap group means; results JSON; and Chinese effect HTML. Verification timestamps and test timings vary by run. The new verification JSON omits local directory paths. See the [historical checksums](HISTORY.md) for differences between original and redacted records. The archived audit scripts preserve historical local assumptions; use the root verifier for portability.

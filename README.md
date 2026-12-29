@@ -4,9 +4,11 @@ A reproducible analysis of a three-arm email experiment, separating overall incr
 
 [Business case](docs/BUSINESS_CASE.md) · [中文说明](README.zh-CN.md) · [Study design and results](docs/STUDY.md) · [Code and project structure](docs/STRUCTURE.md) · [Data and reproduction](docs/REPRODUCIBILITY.md)
 
+> [Public repository](https://github.com/yingluokongcheng/hillstrom-email-incrementality) · [Earlier snapshot](https://github.com/yingluokongcheng/hillstrom-email-incrementality/tree/0db7d606f8d60afabfb0764fee193663a2cf0576). The offline checks preserve the frozen analysis and all reported results.
+
 ## Research question
 
-Does assigning customers to a merchandise email increase their two-week purchase rate compared with no email? Is the estimated effect distinguishable from a **+0.10 percentage-point scenario benchmark**? Urban, suburban and rural breakdowns are exploratory; they do not measure city-specific preferences or establish regional differences.
+Does assigning customers to a merchandise email increase their two-week purchase rate compared with no email? Where do the adjusted intervals fall relative to a **+0.10 percentage-point scenario benchmark**? Urban, suburban and rural breakdowns are exploratory; they do not measure city-specific preferences or establish regional differences.
 
 This portfolio project analyzes the historical, public Hillstrom dataset. It does not claim a newly conducted experiment or deployed business uplift.
 
@@ -47,7 +49,7 @@ All **64,000 rows** are retained. The outcome is a recorded purchase within the 
 | Men's merchandise email | +0.6805 | [+0.4771, +0.8922] | 3.0484e-13 |
 | Women's merchandise email | +0.3111 | [+0.1277, +0.4992] | 0.0003143 |
 
-**pp = percentage points.** Each interval has 97.5% confidence; Bonferroni controls the two-comparison family at 5%. Both lower bounds exceed the fixed +0.10 pp scenario benchmark, conditional on the source and independence assumptions. The women's-email lower bound is close to the benchmark. This is neither a profit estimate nor a direct test of superiority between campaigns. Campaign names describe merchandise, not customer gender.
+**pp = percentage points.** The adjusted p-values test zero difference. The two approximate 97.5% score intervals use a Bonferroni adjustment for a 5% family error rate. The +0.10 pp scenario is compared with the interval bounds only. Both lower bounds exceed the fixed +0.10 pp scenario benchmark, conditional on the source and independence assumptions. The women's-email lower bound is close to the benchmark. This is neither a profit estimate nor a direct test of superiority between campaigns. Campaign names describe merchandise, not customer gender.
 
 All six regional estimates are retained. For example, the rural women's-email estimate is +0.3349 pp with an exploratory nominal 95% interval of **[−0.1599, +0.8464] pp**. It leaves meaningful negative and positive effects plausible; it does not establish zero effect or regional heterogeneity.
 
@@ -67,18 +69,35 @@ The HTML reports preserve the publication status recorded at the time of analysi
 
 **Quick check with no raw data.** From the repository root, run `python scripts/plot_effects.py --check`. It reads the saved results, reconciles regional counts with the three assigned arms, checks the two confidence levels and verifies the bundled SVG. Omit `--check` to regenerate the figure. This step uses only the Python standard library and performs no new statistical tests.
 
-**Full reproduction.** Python **3.12** was tested. No cloud account is needed. From the project directory on Windows:
+### Strict reproduction with an existing local cache
+
+Run from the repository root. The frozen JSON records **Python 3.12.14** and four package versions. The original JSON and HTML use **Windows CRLF** line endings. Another Python patch level or LF output can change file bytes even when estimates agree. The strict verifier checks these requirements first. Keep the saved reports and `file_manifest.json` intact.
+
+The examples use an existing Windows environment with [the pinned dependencies](requirements.txt). Substitute its Python executable if it is outside this project. Place the verified archive at `data/raw/hillstrom.source.csv.gz` in a private working copy. Skip the first command if all five [local files](docs/REPRODUCIBILITY.md#source) are present.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/download_data.py --offline
+.\.venv\Scripts\python.exe -B scripts/verify_reproduction.py --preflight-only
+.\.venv\Scripts\python.exe -B scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check
+```
+
+1. **Restore** fills missing cache files from the compressed archive. With `--offline` it stops if the archive is missing. It does not fetch or overwrite files.
+2. **Preflight** checks versions, source and audit hashes, five frozen files and seven reference outputs without creating a destination. Missing files stop verification. Run without `-O`.
+3. **Reproduce** repeats preflight, runs tests and rebuilds seven outputs in a new external directory. Use a fresh destination each time. Choose an ordinary local folder. The verifier rejects Windows directory junctions and symbolic links along the destination path. Expect `all_byte_identical` to be true, 10 independent score checks and 38 verified audit files. This checks the archived audit by hash. It does not rerun the original audit.
+
+Keep both copies private because they contain row-level data. Open `../hillstrom-reproduction-check/reports/Hillstrom总体效果与地区探索.html` after success. The destination’s `reports/packaging_verification.json` records this run. The source repository retains earlier evidence. [Reproduction details and source provenance](docs/REPRODUCIBILITY.md).
+
+### First setup with internet access
+
+Use this separate path only if dependencies or the compressed source are missing. On Windows, start with Python 3.12.14 and a new working copy. Run the **root** downloader. The archived audit README describes the original project layout.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/download_data.py
-.\.venv\Scripts\python.exe scripts/verify_reproduction.py --destination ../hillstrom-reproduction-check
 ```
 
-Use a new destination **outside the repository** for each verification. The verifier runs the analysis in that copy, compares all seven outputs, checks arm and regional counts against the input rows and writes fresh evidence only in the destination. Keep the copy local because it contains restored input data. On macOS/Linux, use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`; those platforms have not been tested here. Installation and the explicit data download require network access. Thereafter analysis and HTML reporting run locally, with Python socket/DNS calls disabled during the analysis runner. This is not an operating-system firewall guarantee.
-
-Open `../hillstrom-reproduction-check/reports/Hillstrom总体效果与地区探索.html` after verification. To rebuild directly in your own working copy, run `python scripts/run_offline.py` in the configured environment. That optional command replaces the seven current outputs in that copy. On a configured Windows environment, `Run_analysis.cmd` is a convenience launcher. Raw data and the row-level identical-record extract are restored by the checksum-checked downloader, not included in the public repository bundle. [Reproduction details and source provenance](docs/REPRODUCIBILITY.md).
+Continue with preflight and reproduction above. `Run_analysis.cmd` and `scripts/run_offline.py` are optional in-place rebuilds that replace seven reports. Keep an untouched reference copy. macOS and Linux have not been tested. The saved-chart check is independent of the strict Windows comparison.
 
 ## Limits of the evidence
 
