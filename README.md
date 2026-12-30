@@ -2,7 +2,7 @@
 
 A reproducible analysis of a three-arm email experiment, separating overall incremental purchase effects from exploratory regional differences.
 
-[Business case](docs/BUSINESS_CASE.md) · [中文说明](README.zh-CN.md) · [Study design and results](docs/STUDY.md) · [Code and project structure](docs/STRUCTURE.md) · [Data and reproduction](docs/REPRODUCIBILITY.md)
+**[Open the interactive case](https://yingluokongcheng.github.io/hillstrom-email-incrementality/)** · [Business case](docs/BUSINESS_CASE.md) · [中文说明](README.zh-CN.md) · [Study design and results](docs/STUDY.md) · [Code and project structure](docs/STRUCTURE.md) · [Data and reproduction](docs/REPRODUCIBILITY.md)
 
 > [Public repository](https://github.com/yingluokongcheng/hillstrom-email-incrementality) · [Earlier snapshot](https://github.com/yingluokongcheng/hillstrom-email-incrementality/tree/0db7d606f8d60afabfb0764fee193663a2cf0576). The offline checks preserve the frozen analysis and all reported results.
 
@@ -11,6 +11,14 @@ A reproducible analysis of a three-arm email experiment, separating overall incr
 Does assigning customers to a merchandise email increase their two-week purchase rate compared with no email? Where do the adjusted intervals fall relative to a **+0.10 percentage-point scenario benchmark**? Urban, suburban and rural breakdowns are exploratory; they do not measure city-specific preferences or establish regional differences.
 
 This portfolio project analyzes the historical, public Hillstrom dataset. It does not claim a newly conducted experiment or deployed business uplift.
+
+## Try the campaign decision
+
+[![Hillstrom interactive case with two purchase effects and a shared no-email control](docs/images/case-en.jpg)](https://yingluokongcheng.github.io/hillstrom-email-incrementality/)
+
+**Would you send if you needed 20 extra purchasers per 10,000 assignments?** The men's merchandise interval clears that threshold. The women's interval includes it. The purchase effects and intervals come from the historical experiment. The simulator uses hypothetical audience size, contact cost and contribution per extra buyer. Its dollar amounts are conditional estimates. The experiment did not measure profit. The follow-up experiment is a proposal. [Walkthrough and calculation details](docs/PREVIEW.md).
+
+From the project root, run `python -m http.server 8786 --bind 127.0.0.1 --directory preview` and open `http://127.0.0.1:8786/`. The English and Chinese views use bundled summaries. No row-level data or statistical packages are required to browse the case.
 
 ## What would change the decision?
 
