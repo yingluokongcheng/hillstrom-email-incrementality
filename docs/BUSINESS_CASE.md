@@ -42,3 +42,7 @@ Both adjusted intervals exclude zero and exceed +0.10 pp at their lower bounds, 
 No customer IDs or assignment/delivery logs independently verify the source's randomization and independence claims. Identical rows do not prove duplicate people, but unrecognized repeat customers could make intervals too narrow. This was not blinded research. Costs, margins and long-term outcomes are absent; the results do not establish profitability, campaign superiority or deployed business uplift.
 
 Published business case · 18 Oct 2026. Analysis and historical results remain in the project repository.
+
+## Verification update · December 2026
+
+The eight tests above describe the [original analysis](../reports/verification.json). The [December 30 release](https://github.com/yingluokongcheng/hillstrom-email-incrementality/tree/0bc4330d0dacaf342c319770941e46d224da9947/tests) passed 39 Python tests and 11 separate JavaScript tests. All seven regenerated outputs matched the originals byte for byte. The archived audit was checked by hash.

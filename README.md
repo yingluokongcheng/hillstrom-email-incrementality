@@ -35,6 +35,12 @@ These are scaled estimates for the original study. The lower bound for women's m
 
 [Overall estimates](reports/primary_conversion.csv) · [All six regional comparisons](reports/exploratory_regions.csv) · [Chart source](scripts/plot_effects.py)
 
+## My analytical decisions
+
+I agreed to prioritize the overall effect and treat regional comparisons as exploratory. I accepted +0.10 percentage points as a scenario benchmark. I asked to retain all identical rows and report negative or statistically nonsignificant findings.
+
+I asked for a clear distinction between the simulator’s assumptions and the original experiment results. The [original estimates](reports/primary_conversion.csv) stay fixed as the cost assumptions change. Codex assisted with the [analysis code](scripts/analyze.py), simulator, tests and documentation.
+
 ## What this project demonstrates
 
 - **Experiment analysis:** define the assignment-based population, outcome, estimand and comparison family before effect estimation.
